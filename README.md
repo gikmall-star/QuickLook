@@ -6,6 +6,10 @@
 
 *An unofficial fork of [QL-Win/QuickLook](https://github.com/QL-Win/QuickLook) 4.6.0 that turns "press space to peek" into ACDSee-style fast image browsing.*
 
+<img src="docs/assets/hero.jpg" alt="QuickLook ACDSee 风格快速看图 · 主视觉" width="100%">
+
+<sub>🎨 示意图（AI 生成），非实际截图 · Illustration (AI generated), not a screenshot</sub>
+
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE-GPL.txt)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6.svg)](#安装--install)
 [![Base](https://img.shields.io/badge/Based%20on-QuickLook%204.6.0-8A2BE2.svg)](https://github.com/QL-Win/QuickLook)
@@ -86,6 +90,16 @@
 **中文** — 标题栏齿轮打开设置面板，集中放置开关：开机启动、打开图片时显示胶片条、窗口置顶、任务栏显示、失去焦点关闭、标题栏刷新按钮、视频循环、视频硬件加速。面板底部直接显示当前 GPU 加速档位（`RenderCapability.Tier`）。窗口在「不在任务栏显示」时会**最小化到托盘**，托盘气泡与右键「显示预览窗口」都能把它叫回来；最大化/全屏时，复制、另存、属性等浮层按钮**默认隐藏**，鼠标移入区域才淡入。
 
 **English** — A gear icon in the title bar opens a settings panel that collects the switches: run at startup, show filmstrip when opening images, always on top, show in taskbar, close on focus lost, title-bar refresh button, loop video, video hardware acceleration. The panel also reports the current GPU tier (`RenderCapability.Tier`). When the window is hidden from the taskbar it **minimizes to the tray**, recoverable from the tray balloon or the "Show preview window" context menu. In maximized / full-screen mode the copy, save-as and properties buttons stay **hidden until the mouse enters that region**.
+
+---
+
+<div align="center">
+
+<img src="docs/assets/features.jpg" alt="新增浏览能力一览" width="100%">
+
+<sub>🎨 示意图（AI 生成）：胶片条 · 放大镜 · 抓手平移 · 旋转即存 · 加速翻页 · Illustration (AI generated)</sub>
+
+</div>
 
 ---
 
