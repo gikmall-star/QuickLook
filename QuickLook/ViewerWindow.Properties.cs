@@ -45,6 +45,11 @@ public partial class ViewerWindow : INotifyPropertyChanged
     private double _preFullscreenCaptionHeight;
     private Thickness _preFullscreenResizeBorderThickness;
 
+    /// <summary>
+    /// Whether the window is currently in fullscreen mode.
+    /// </summary>
+    public bool IsFullscreen => _isFullscreen;
+
     public bool Pinned
     {
         get => _pinned;
@@ -140,3 +145,4 @@ public partial class ViewerWindow : INotifyPropertyChanged
             ApplyWindowBackgroundEffects();
     }
 }
+

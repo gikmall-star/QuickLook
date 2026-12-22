@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -43,6 +43,17 @@ public class AnimatedImage : Image, IDisposable
 
         _animation?.Dispose();
         _animation = null;
+    }
+
+    private int _loadGeneration;
+
+    /// <summary>
+    ///     Invalidates every decode that is still running for the picture that is being
+    ///     replaced, so a late frame can never paint the old picture back on screen.
+    /// </summary>
+    public void CancelPendingLoads()
+    {
+        _loadGeneration++;
     }
 
     public event EventHandler ImageLoaded;
@@ -104,6 +115,10 @@ public class AnimatedImage : Image, IDisposable
         if (obj is not AnimatedImage instance)
             return;
 
+        // Every reuse of the same control (ACDSee style paging) bumps the generation, so any
+        // still running decode of the previous image can no longer paint over the new one.
+        instance._loadGeneration++;
+
         // New URI: stop any previous animation before starting a fresh load.
         instance.BeginAnimation(AnimationFrameIndexProperty, null);
 
@@ -113,18 +128,21 @@ public class AnimatedImage : Image, IDisposable
 
     private static void ShowThumbnailAndStartAnimation(AnimatedImage instance)
     {
-        var task = instance._animation.GetThumbnail(instance.ContextObject.PreferredSize);
+        var generation = instance._loadGeneration;
+        var animation = instance._animation;
+
+        var task = animation?.GetThumbnail(instance.ContextObject.PreferredSize);
         if (task == null) return;
 
         task.ContinueWith(_ => instance.Dispatcher.Invoke(() =>
         {
-            if (instance._disposing)
+            if (instance._disposing || generation != instance._loadGeneration)
                 return;
 
             if (_.IsFaulted)
             {
                 // Thumbnail failed hard — still try full render; only surface error if that also fails.
-                instance.BeginAnimation(AnimationFrameIndexProperty, instance._animation?.Animator);
+                instance.BeginAnimation(AnimationFrameIndexProperty, animation?.Animator);
                 return;
             }
 
@@ -136,7 +154,7 @@ public class AnimatedImage : Image, IDisposable
                 instance.ImageLoaded?.Invoke(instance, EventArgs.Empty);
             }
 
-            instance.BeginAnimation(AnimationFrameIndexProperty, instance._animation?.Animator);
+            instance.BeginAnimation(AnimationFrameIndexProperty, animation?.Animator);
         }));
         task.Start();
     }
@@ -149,11 +167,16 @@ public class AnimatedImage : Image, IDisposable
         if (instance._disposing)
             return;
 
-        var task = instance._animation.GetRenderedFrame((int)ev.NewValue);
+        var generation = instance._loadGeneration;
+        var animation = instance._animation;
+
+        var task = animation?.GetRenderedFrame((int)ev.NewValue);
+        if (task == null) return;
 
         task.ContinueWith(_ => instance.Dispatcher.Invoke(() =>
         {
-            if (instance._disposing)
+            // A page turn already moved on: drop this frame instead of flashing the old image back.
+            if (instance._disposing || generation != instance._loadGeneration)
                 return;
 
             var firstLoad = instance.Source == null;

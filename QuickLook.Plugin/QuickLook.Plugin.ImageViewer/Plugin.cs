@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -27,6 +27,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media.Imaging;
 
 namespace QuickLook.Plugin.ImageViewer;
 
@@ -57,8 +58,16 @@ public sealed partial class Plugin : IViewer, IMoreMenu
         ".x3f", ".xcf", ".xbm", ".xpm",
     ]);
 
+    // Types rendered by the embedded web viewers; they cannot be swapped in place.
+    private static readonly HashSet<string> WebExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".svg", ".svga", ".lottie", ".json", ".tgs", ".gv", ".dot",
+        ".pu", ".puml", ".plantuml", ".wsd", ".iuml", ".drawio", ".dio", ".excalidraw",
+    };
+
     private ImagePanel _ip;
     private string _currentPath;
+    private ContextObject _context;
     private MetaProvider _meta;
 
     private IWebImagePanel _ipWeb;
@@ -236,7 +245,13 @@ public sealed partial class Plugin : IViewer, IMoreMenu
 
         _meta = new MetaProvider(path);
 
-        var size = _meta.GetSize();
+        // The window should hug the picture, so it has to be sized in DIPs (pixels scaled by
+        // the file's own DPI). Feeding raw pixels opened high-dpi files in an oversized
+        // window with the picture floating in the middle of it.
+        var size = TryGetDipSize(path);
+
+        if (size.IsEmpty)
+            size = _meta.GetSize();
 
         if (!size.IsEmpty)
             context.SetPreferredSizeFit(size, 0.8d);
@@ -247,11 +262,13 @@ public sealed partial class Plugin : IViewer, IMoreMenu
     public void View(string path, ContextObject context)
     {
         _currentPath = path;
+        _context = context;
 
         if (WebHandler.TryView(path, context, _metaWeb, out _ipWeb))
             return;
 
         _ip = new ImagePanel(context, _meta);
+        _ip.FilePath = path;
         var size = _meta.GetSize();
 
         context.ViewerContent = _ip;
@@ -261,6 +278,10 @@ public sealed partial class Plugin : IViewer, IMoreMenu
 
         _ip.ImageUriSource = ImageHelper.FilePathToFileUrl(path);
 
+        // ACDSee style paging: let the host swap images inside this window instead of
+        // unloading the whole plugin (which made the preview and strip flash).
+        context.NavigationHandler = TryNavigateInPlace;
+
         // Load the custom cursor into the preview panel
         if (new[] { ".cur", ".ani" }.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
         {
@@ -268,14 +289,88 @@ public sealed partial class Plugin : IViewer, IMoreMenu
         }
     }
 
+    /// <summary>
+    /// Swap to a sibling image inside the live panel. Returning false makes the host fall
+    /// back to a full plugin reload (needed for web based views such as SVG or PlantUML).
+    /// </summary>
+    private bool TryNavigateInPlace(string path)
+    {
+        if (_ip == null || _ipWeb != null || string.IsNullOrEmpty(path))
+            return false;
+
+        var ext = Path.GetExtension(path)?.ToLowerInvariant();
+
+        if (string.IsNullOrEmpty(ext) || !WellKnownExtensions.Contains(ext))
+            return false;
+
+        // Web based viewers (SVG, PlantUML, DrawIO, ...) cannot swap in place
+        if (WebExtensions.Contains(ext))
+            return false;
+
+        try
+        {
+            var meta = new MetaProvider(path);
+            _meta = meta;
+            _currentPath = path;
+
+            _ip.NavigateTo(path, meta);
+
+            var size = meta.GetSize();
+
+            if (_context != null)
+            {
+                _context.Title = size.IsEmpty
+                    ? $"{Path.GetFileName(path)}"
+                    : $"{size.Width}×{size.Height}: {Path.GetFileName(path)}";
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ProcessHelper.WriteLog($"In-place navigation to {path} failed: {ex.Message}");
+            return false;
+        }
+    }
+
     public void Cleanup()
     {
         GC.SuppressFinalize(this);
+
+        if (_context != null)
+        {
+            _context.NavigationHandler = null;
+            _context = null;
+        }
 
         _ip?.Dispose();
         _ip = null;
 
         _ipWeb?.Dispose();
         _ipWeb = null;
+    }
+
+    /// <summary>
+    ///     Size in device independent pixels: pixel size scaled by the file's own DPI, i.e. the
+    ///     size WPF lays the picture out with.
+    /// </summary>
+    private static Size TryGetDipSize(string path)
+    {
+        try
+        {
+            var decoder = BitmapDecoder.Create(ImageHelper.FilePathToFileUrl(path),
+                BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+
+            if (decoder.Frames.Count == 0)
+                return Size.Empty;
+
+            var frame = decoder.Frames[0];
+
+            return new Size(frame.Width, frame.Height);
+        }
+        catch
+        {
+            return Size.Empty;
+        }
     }
 }

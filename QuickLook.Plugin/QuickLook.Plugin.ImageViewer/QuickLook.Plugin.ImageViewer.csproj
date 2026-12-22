@@ -106,6 +106,12 @@
     <ItemGroup>
         <Resource Include="Resources\background-b.png" />
         <Resource Include="Resources\background.png" />
+        <EmbeddedResource Include="Resources\magnifier.cur">
+            <LogicalName>QuickLook.Plugin.ImageViewer.Resources.magnifier.cur</LogicalName>
+        </EmbeddedResource>
+        <EmbeddedResource Include="Resources\openhand.cur">
+            <LogicalName>QuickLook.Plugin.ImageViewer.Resources.openhand.cur</LogicalName>
+        </EmbeddedResource>
     </ItemGroup>
 
     <ItemGroup>

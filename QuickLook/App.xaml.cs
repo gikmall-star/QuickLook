@@ -57,6 +57,9 @@ public partial class App : Application
 
     static App()
     {
+        // Turn every input method off for this process before the first window exists,
+        // so a Chinese/Japanese IME can never swallow the single-key preview shortcuts.
+        InputMethodGuard.DisableForProcess();
         // Set the process render mode based on the user setting
         var processRenderMode = SettingHelper.Get("ProcessRenderMode", failsafe: (int)RenderMode.Default, "QuickLook");
         if (processRenderMode == (int)RenderMode.SoftwareOnly)

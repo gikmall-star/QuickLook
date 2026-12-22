@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -51,7 +51,8 @@ internal class KeystrokeDispatcher : IDisposable
         [
             Keys.Up, Keys.Down, Keys.Left, Keys.Right,
             Keys.Enter, Keys.Space, Keys.Escape,
-            Keys.F5, Keys.F11,
+            Keys.F5, Keys.F11, Keys.F, Keys.H, Keys.T, Keys.Z,
+            Keys.Oemplus, Keys.OemMinus, Keys.Add, Keys.Subtract,
         ];
     }
 
@@ -88,7 +89,10 @@ internal class KeystrokeDispatcher : IDisposable
         }
 
         // skip valid keys when modifiers are used
-        if (isKeyDown && e.Modifiers != Keys.None)
+        // Shift + "=" is how a "+" is typed on most layouts, so that combination
+        // must still reach the zoom shortcut.
+        if (isKeyDown && e.Modifiers != Keys.None &&
+            !(e.KeyCode == Keys.Oemplus && e.Modifiers == Keys.Shift))
             return;
 
         // skip if key is valid but too close after pressing an invalid key
@@ -111,6 +115,9 @@ internal class KeystrokeDispatcher : IDisposable
             _isPreviewRequest = NativeMethods.QuickLook.GetFocusedWindowType() !=
                                 NativeMethods.QuickLook.FocusedWindowType.Invalid;
             _isPreviewRequest |= WindowHelper.IsForegroundWindowBelongToSelf();
+            // While the preview window is on screen its shortcuts must keep working even when
+            // the active input method or a foreground-detection quirk hides the real focus.
+            _isPreviewRequest |= ViewWindowManager.GetInstance().IsPreviewVisible;
         } // else (when isKeyDown is false), _isPreviewRequest retain its current state
 
         // call InvokeRoutine only when user pressed a key in a valid window, or
@@ -157,7 +164,46 @@ internal class KeystrokeDispatcher : IDisposable
                     break;
 
                 case Keys.F11:
+                case Keys.F:
                     PipeServerManager.SendMessage(PipeMessages.Fullscreen);
+                    break;
+
+                // Hand tool and thumbnail strip are viewer features (ACDSee style)
+                case Keys.H:
+                    PipeServerManager.SendMessage(PipeMessages.Command, "hand");
+                    break;
+
+                case Keys.T:
+                    PipeServerManager.SendMessage(PipeMessages.Command, "thumbnails");
+                    break;
+
+                // Magnifier tool: click the picture to switch between 100% and fit to window
+                case Keys.Z:
+                    PipeServerManager.SendMessage(PipeMessages.Command, "zoomtool");
+                    break;
+
+                // Plus / minus zoom the picture (Ctrl + wheel does the same)
+                case Keys.Oemplus:
+                case Keys.Add:
+                    PipeServerManager.SendMessage(PipeMessages.Command, "zoomin");
+                    break;
+
+                case Keys.OemMinus:
+                case Keys.Subtract:
+                    PipeServerManager.SendMessage(PipeMessages.Command, "zoomout");
+                    break;
+
+                // In fullscreen the arrow keys browse the sibling files of the current folder
+                case Keys.Left:
+                case Keys.Up:
+                    if (ViewWindowManager.GetInstance().IsPreviewVisible)
+                        PipeServerManager.SendMessage(PipeMessages.Navigate, "prev");
+                    break;
+
+                case Keys.Right:
+                case Keys.Down:
+                    if (ViewWindowManager.GetInstance().IsPreviewVisible)
+                        PipeServerManager.SendMessage(PipeMessages.Navigate, "next");
                     break;
             }
         }
@@ -169,11 +215,17 @@ internal class KeystrokeDispatcher : IDisposable
                 case Keys.Down:
                 case Keys.Left:
                 case Keys.Right:
-                    PipeServerManager.SendMessage(PipeMessages.Switch);
+                    // Browsing is handled on key down; follow the Explorer selection only
+                    // when the preview window itself does not own the keyboard focus
+                    if (!WindowHelper.IsForegroundWindowBelongToSelf())
+                        PipeServerManager.SendMessage(PipeMessages.Switch);
                     break;
 
                 case Keys.Escape:
-                    PipeServerManager.SendMessage(PipeMessages.Close);
+                    // Escape leaves fullscreen first, and only then closes the preview
+                    PipeServerManager.SendMessage(ViewWindowManager.GetInstance().IsFullscreen
+                        ? PipeMessages.Fullscreen
+                        : PipeMessages.Close);
                     break;
 
                 case Keys.Space:

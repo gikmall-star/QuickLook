@@ -72,6 +72,7 @@ public partial class ViewerWindow
         {
             // Exit fullscreen
             _isFullscreen = false;
+            SyncFullscreenContext();
 
             // Restore window properties
             WindowStyle = _preFullscreenWindowStyle;
@@ -94,6 +95,10 @@ public partial class ViewerWindow
                 chrome.ResizeBorderThickness = _preFullscreenResizeBorderThickness;
             }
 
+            // Restore the caption bar
+            windowCaptionContainer.Visibility = Visibility.Visible;
+            captionSpacer.Visibility = Visibility.Visible;
+
             // Restore rounded corners on Windows 11
             WindowHelper.SetWindowCorner(this, Dwmapi.WindowCornerStyle.Round);
         }
@@ -101,6 +106,7 @@ public partial class ViewerWindow
         {
             // Enter fullscreen
             _isFullscreen = true;
+            SyncFullscreenContext();
 
             // Save current window properties before any changes
             _preFullscreenWindowState = WindowState;
@@ -148,13 +154,30 @@ public partial class ViewerWindow
             // Use MoveWindow to set position and size with proper DPI handling
             this.MoveWindow(screenBounds.Left, screenBounds.Top, dipWidth, dipHeight);
 
+            // Hide the caption bar so the plugin canvas covers the whole screen
+            windowCaptionContainer.Visibility = Visibility.Collapsed;
+            captionSpacer.Visibility = Visibility.Collapsed;
+
             // Remove rounded corners on Windows 11 for true fullscreen
             WindowHelper.SetWindowCorner(this, Dwmapi.WindowCornerStyle.DoNotRound);
         }
     }
 
+    /// <summary>
+    /// Notify plugins about the current fullscreen state.
+    /// </summary>
+    private void SyncFullscreenContext()
+    {
+        if (ContextObject != null)
+            ContextObject.IsFullscreen = _isFullscreen;
+    }
+
     private void PositionWindow(Size size)
     {
+        // Keep the fullscreen geometry when switching between files
+        if (_isFullscreen)
+            return;
+
         // If the window is now maximized, do not move it
         if (WindowState == WindowState.Maximized)
             return;
@@ -276,7 +299,14 @@ public partial class ViewerWindow
         _path = path;
         Plugin = matchedPlugin;
 
+        // A parked or minimized preview must come back on screen for the new file
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+
         ContextObject.Reset();
+
+        // Keep plugins aware of the fullscreen state when switching files
+        SyncFullscreenContext();
 
         // Assign monitor color profile
         ContextObject.ColorProfileName = DisplayDeviceHelper.GetMonitorColorProfileFromWindow(this);
@@ -307,8 +337,9 @@ public partial class ViewerWindow
 
         SetOpenWithButtonAndPath();
 
-        // Revert UI changes
-        ContextObject.IsBusy = true;
+        // Only show the busy spinner when the window opens for the first time.
+        // Switching between files keeps the previous frame instead of flashing a spinner.
+        ContextObject.IsBusy = !IsVisible;
 
         var newHeight = ContextObject.PreferredSize.Height + BorderThickness.Top + BorderThickness.Bottom +
                         (ContextObject.TitlebarOverlap ? 0 : windowCaptionContainer.Height);
@@ -337,18 +368,7 @@ public partial class ViewerWindow
                 Show();
         }
 
-        if (_autoReload && File.Exists(path))
-        {
-            _autoReloadWatcher?.Dispose();
-            _autoReloadWatcher = new FileSystemWatcher(Path.GetDirectoryName(path), Path.GetFileName(path))
-            {
-                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size,
-            };
-            _autoReloadWatcher.Changed += (_, _) =>
-                // Executed asynchronously to avoid deadlock
-                Dispatcher.BeginInvoke(() => ViewWindowManager.GetInstance().ReloadPreview());
-            _autoReloadWatcher.EnableRaisingEvents = true;
-        }
+        StartFileWatcher();
 
         // Load plugin, do not block UI
         Dispatcher.BeginInvoke(() =>
@@ -477,43 +497,55 @@ public partial class ViewerWindow
         return null;
     }
 
+    /// <summary>
+    /// Called when the plugin swapped to another file in the same window, so the file based
+    /// actions (open with, share, reload) follow the new image.
+    /// </summary>
+    private void StartFileWatcher()
+    {
+        var path = _path;
+
+        if (!_autoReload || string.IsNullOrEmpty(path) || !File.Exists(path))
+            return;
+
+        _autoReloadWatcher?.Dispose();
+        _autoReloadWatcher = new FileSystemWatcher(Path.GetDirectoryName(path), Path.GetFileName(path))
+        {
+            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size,
+        };
+        _autoReloadWatcher.Changed += (_, _) =>
+            // Executed asynchronously to avoid deadlock
+            Dispatcher.BeginInvoke(() => ViewWindowManager.GetInstance().ReloadPreview());
+        _autoReloadWatcher.EnableRaisingEvents = true;
+    }
+
+    internal void SetNavigationPath(string path)
+    {
+        if (string.IsNullOrEmpty(path))
+            return;
+
+        _path = path;
+
+        try
+        {
+            SetOpenWithButtonAndPath();
+        }
+        catch
+        {
+            // The caption buttons may not be ready yet while the window is being built
+        }
+
+        StartFileWatcher();
+    }
+
     private void SetOpenWithButtonAndPath()
     {
         var isVirtual = NativeMethods.VirtualItemInfo.IsVirtual(_path);
 
         buttonReload.Visibility = !isVirtual && SettingHelper.Get("ShowReload", false) ? Visibility.Visible : Visibility.Collapsed;
         buttonMore.Visibility = !isVirtual ? Visibility.Visible : Visibility.Collapsed;
-        buttonOpen.Visibility = !isVirtual ? Visibility.Visible : Visibility.Collapsed;
         buttonOpenWith.Visibility = !isVirtual ? Visibility.Visible : Visibility.Collapsed;
         buttonShare.Visibility = !isVirtual && ShareHelper.IsShareSupported(_path) ? Visibility.Visible : Visibility.Collapsed;
-
-        if (isVirtual)
-            return;
-
-        // Open icon
-        if (Directory.Exists(_path))
-        {
-            buttonOpen.ToolTip = string.Format(TranslationHelper.Get("MW_BrowseFolder"), Path.GetFileName(_path));
-            return;
-        }
-
-        var isExe = FileHelper.IsExecutable(_path, out var appFriendlyName);
-        if (isExe)
-        {
-            buttonOpen.ToolTip = string.Format(TranslationHelper.Get("MW_Run"), appFriendlyName);
-            return;
-        }
-
-        // Not an exe
-        var found = FileHelper.GetAssocApplication(_path, out appFriendlyName);
-        if (found)
-        {
-            buttonOpen.ToolTip = string.Format(TranslationHelper.Get("MW_OpenWith"), appFriendlyName);
-            return;
-        }
-
-        // Assoc not found
-        buttonOpen.ToolTip = string.Format(TranslationHelper.Get("MW_Open"), Path.GetFileName(_path));
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -526,3 +558,6 @@ public partial class ViewerWindow
         ProcessHelper.PerformAggressiveGC();
     }
 }
+
+
+

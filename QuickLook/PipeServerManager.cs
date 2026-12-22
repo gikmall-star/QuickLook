@@ -38,6 +38,8 @@ public static class PipeMessages
     public const string Quit = "QuickLook.App.PipeMessages.Quit";
     public const string Fullscreen = "QuickLook.App.PipeMessages.Fullscreen";
     public const string Reload = "QuickLook.App.PipeMessages.Reload";
+    public const string Navigate = "QuickLook.App.PipeMessages.Navigate";
+    public const string Command = "QuickLook.App.PipeMessages.Command";
 }
 
 public class PipeServerManager : IDisposable
@@ -187,6 +189,18 @@ public class PipeServerManager : IDisposable
                     DispatcherPriority.Normal);
                 return false;
 
+            case PipeMessages.Navigate:
+                _lastOperation = Application.Current.Dispatcher.BeginInvoke(
+                    new Action(() => ViewWindowManager.GetInstance().NavigatePreview(path)),
+                    DispatcherPriority.Normal);
+                return false;
+
+            case PipeMessages.Command:
+                _lastOperation = Application.Current.Dispatcher.BeginInvoke(
+                    new Action(() => ViewWindowManager.GetInstance().RaiseCommand(path)),
+                    DispatcherPriority.Normal);
+                return false;
+
             case PipeMessages.Reload:
                 Application.Current.Dispatcher.BeginInvoke(
                     new Action(() => ViewWindowManager.GetInstance().ReloadPreview()),
@@ -206,3 +220,7 @@ public class PipeServerManager : IDisposable
         return _instance ??= new PipeServerManager();
     }
 }
+
+
+
+

@@ -1,4 +1,4 @@
-// Copyright © 2017-2026 QL-Win Contributors
+﻿// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -41,6 +41,7 @@ internal partial class TrayIconManager : IDisposable
     private readonly TrayMenuItem _itemThemeAuto = null!;
     private readonly TrayMenuItem _itemThemeLight = null!;
     private readonly TrayMenuItem _itemThemeDark = null!;
+    private readonly TrayMenuItem _itemShowPreview = null!;
 
     private TrayIconManager()
     {
@@ -128,6 +129,11 @@ internal partial class TrayIconManager : IDisposable
                     ],
                 },
                 new TraySeparator(),
+                _itemShowPreview = new TrayMenuItem()
+                {
+                    Header = TranslationHelper.Get("Icon_ShowPreview", failsafe: "显示预览窗口"),
+                    Command = new RelayCommand(() => ViewWindowManager.GetInstance().RestoreMinimizedPreview()),
+                },
                 new TrayMenuItem()
                 {
                     Header = TranslationHelper.Get("Icon_Restart"),
@@ -142,8 +148,15 @@ internal partial class TrayIconManager : IDisposable
             IsVisible = SettingHelper.Get("ShowTrayIcon", true)
         };
 
+        _icon.LeftClick += (_, _) =>
+        {
+            // Left click is the reflex way back to a window that has no taskbar button
+            ViewWindowManager.GetInstance().RestoreMinimizedPreview();
+        };
+
         _icon.RightDown += (_, _) =>
         {
+            _itemShowPreview.IsEnabled = ViewWindowManager.GetInstance().HasMinimizedPreview;
             _itemAutorun.IsChecked = AutoStartupHelper.IsAutorun();
             _itemCloseOnLostFocus.IsChecked = SettingHelper.Get("CloseOnLostFocus", false);
             var theme = AppThemeHelper.GetSavedThemeMode();

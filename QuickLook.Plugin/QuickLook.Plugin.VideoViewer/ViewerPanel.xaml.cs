@@ -52,6 +52,8 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
     private LrcLine[] _lyricLines;
     private MidiPlayer _midiPlayer;
 
+    private int _rotation;
+
     private bool _hasVideo;
     private bool _isPlaying;
     private bool _wasPlaying;
@@ -69,6 +71,9 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
 
         _context = context;
 
+        // Caption bar rotate buttons: turn the video for display only, the file stays untouched
+        _context.CommandRequested += OnCommandRequested;
+
         mediaElement.MediaUriPlayer.LAVFilterDirectory =
             IntPtr.Size == 8 ? @"LAVFilters-x64\" : @"LAVFilters-x86\";
 
@@ -81,7 +86,9 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         mediaElement.MediaFailed += MediaFailed;
 
         ShouldLoop = SettingHelper.Get("ShouldLoop", false, "QuickLook.Plugin.VideoViewer");
-        UseHardwareAcceleration = SettingHelper.Get("UseHardwareAcceleration", false, "QuickLook.Plugin.VideoViewer");
+        // GPU decoding through LAV + EVR by default: software decoding is the fallback for
+        // clips that come out broken, not the starting point.
+        UseHardwareAcceleration = SettingHelper.Get("UseHardwareAcceleration", true, "QuickLook.Plugin.VideoViewer");
 
         // Apply persisted HW/SW mode to the underlying player if supported.
         HardwareAccelerationModeChanged(UseHardwareAcceleration);
@@ -171,8 +178,21 @@ public partial class ViewerPanel : UserControl, IDisposable, INotifyPropertyChan
         }
     }
 
+    private void OnCommandRequested(object sender, string command)
+    {
+        if (command != "rotateleft" && command != "rotateright")
+            return;
+
+        _rotation = ((_rotation + (command == "rotateright" ? 90 : -90)) % 360 + 360) % 360;
+
+        if (mediaElement != null)
+            mediaElement.LayoutTransform = _rotation == 0 ? null : new RotateTransform(_rotation);
+    }
+
     public void Dispose()
     {
+        _context.CommandRequested -= OnCommandRequested;
+
         // old plugin use an int-typed "Volume" config key ranged from 0 to 100. Let's use a new one here.
         SettingHelper.Set("VolumeDouble", LinearVolume, "QuickLook.Plugin.VideoViewer");
         SettingHelper.Set("ShouldLoop", ShouldLoop, "QuickLook.Plugin.VideoViewer");

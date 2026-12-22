@@ -34,6 +34,68 @@
             <converters:BooleanToVisibilityCollapsedConverter x:Key="BooleanToVisibilityCollapsedConverter" />
             <converters:BooleanToVisibilityHiddenConverter x:Key="BooleanToVisibilityHiddenConverter" />
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+
+            <ControlTemplate x:Key="ViewerCaptionButtonTemplate" TargetType="{x:Type Button}">
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="5"
+                        SnapsToDevicePixels="True">
+                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+            <Style x:Key="ViewerCaptionButtonStyle"
+                   BasedOn="{StaticResource CaptionButtonStyle}"
+                   TargetType="Button">
+                <Setter Property="Width" Value="34" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="Margin" Value="1,0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="SnapsToDevicePixels" Value="True" />
+                <Setter Property="Template" Value="{StaticResource ViewerCaptionButtonTemplate}" />
+            </Style>
+            <Style x:Key="ViewerCaptionWideButtonStyle"
+                   BasedOn="{StaticResource ViewerCaptionButtonStyle}"
+                   TargetType="Button">
+                <Setter Property="Width" Value="48" />
+            </Style>
+            <Style x:Key="ViewerCaptionCloseButtonStyle"
+                   BasedOn="{StaticResource CaptionCloseButtonStyle}"
+                   TargetType="Button">
+                <Setter Property="Width" Value="34" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="Margin" Value="1,0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="SnapsToDevicePixels" Value="True" />
+                <Setter Property="Template" Value="{StaticResource ViewerCaptionButtonTemplate}" />
+            </Style>
+            <Style x:Key="ViewerCaptionFilmstripButtonStyle"
+                   BasedOn="{StaticResource ViewerCaptionButtonStyle}"
+                   TargetType="Button">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding ContextObject.FilmstripVisible, ElementName=mainWindow}" Value="True">
+                        <Setter Property="Foreground" Value="#FF4CC2FF" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="ViewerCaptionToggleButtonStyle"
+                   BasedOn="{StaticResource ViewerCaptionButtonStyle}"
+                   TargetType="Button">
+                <Style.Triggers>
+                    <Trigger Property="Tag" Value="Top">
+                        <Setter Property="Foreground" Value="#FF4CC2FF" />
+                    </Trigger>
+                    <Trigger Property="Tag" Value="Pin">
+                        <Setter Property="Foreground" Value="#FF4CC2FF" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
         </ResourceDictionary>
     </Window.Resources>
     <WindowChrome.WindowChrome>
@@ -88,58 +150,90 @@
                                        OverlayColor="{DynamicResource CaptionBackground}" />
                 <DockPanel>
                     <Button x:Name="buttonCloseWindow"
-                            Content="&#xE894;"
                             DockPanel.Dock="Right"
-                            Style="{StaticResource CaptionCloseButtonStyle}" />
+                            Style="{StaticResource ViewerCaptionCloseButtonStyle}">
+                        <Viewbox Width="16" Height="16">
+                            <Path Data="M6,6 L18,18 M18,6 L6,18"
+                                  Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeEndLineCap="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeThickness="1.7" />
+                        </Viewbox>
+                    </Button>
                     <Button x:Name="buttonWindowStatus"
                             DockPanel.Dock="Right"
+                            Style="{StaticResource ViewerCaptionButtonStyle}"
                             Visibility="{Binding ContextObject.CanResize, ElementName=mainWindow, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <Button.Style>
-                            <Style BasedOn="{StaticResource CaptionButtonStyle}" TargetType="Button">
-                                <Setter Property="Content" Value="&#xE740;" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding WindowState, ElementName=mainWindow}" Value="Maximized">
-                                        <Setter Property="Content" Value="&#xE73F;" />
-                                    </DataTrigger>
-                                    <Trigger Property="Tag" Value="Hover">
-                                        <Setter Property="Background" Value="{DynamicResource CaptionButtonHoverBackground}" />
-                                    </Trigger>
-                                    <Trigger Property="Tag" Value="Pressed">
-                                        <Setter Property="Background" Value="{DynamicResource CaptionButtonPressBackground}" />
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
+                        <Viewbox Width="16" Height="16">
+                            <Path Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeLineJoin="Round"
+                                  StrokeThickness="1.7">
+                                <Path.Style>
+                                    <Style TargetType="Path">
+                                        <Setter Property="Data" Value="M5,5 H19 V19 H5 Z" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding WindowState, ElementName=mainWindow}" Value="Maximized">
+                                                <Setter Property="Data" Value="M8.5,8.5 H19 V19 H8.5 Z M5,16 V5 H16" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                        </Viewbox>
                     </Button>
                     <Button x:Name="buttonMinimizeWindow"
-                            Content="&#xE921;"
                             DockPanel.Dock="Right"
-                            Style="{StaticResource CaptionButtonStyle}" />
-                    <Button x:Name="buttonShare"
-                            Content="&#xE72D;"
+                            Style="{StaticResource ViewerCaptionButtonStyle}">
+                        <Viewbox Width="16" Height="16">
+                            <Path Data="M5,12.5 H19"
+                                  Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeEndLineCap="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeThickness="1.7" />
+                        </Viewbox>
+                    </Button>
+                    <Border Width="1"
+                            Height="16"
+                            Margin="7,0,7,0"
+                            VerticalAlignment="Center"
+                            Background="#30FFFFFF"
                             DockPanel.Dock="Right"
-                            Style="{StaticResource CaptionButtonStyle}"
-                            ToolTip="Share" />
-                    <Button x:Name="buttonOpenWith"
-                            Content="&#xE7AC;"
-                            DockPanel.Dock="Right"
-                            Style="{StaticResource CaptionButtonStyle}"
-                            ToolTip="Open With" />
-                    <Button x:Name="buttonOpen"
-                            Content="&#xE8E5;"
-                            DockPanel.Dock="Right"
-                            Style="{StaticResource CaptionButtonStyle}"
-                            ToolTip="Open with XXX" />
-                    <Button x:Name="buttonReload"
-                            Content="&#xE72C;"
-                            DockPanel.Dock="Right"
-                            Style="{StaticResource CaptionButtonStyle}"
-                            ToolTip="Reload" />
+                            SnapsToDevicePixels="True" />
                     <Button x:Name="buttonMore"
-                            Content="&#xE712;"
                             DockPanel.Dock="Right"
-                            Style="{StaticResource CaptionButtonStyle}"
+                            Style="{StaticResource ViewerCaptionWideButtonStyle}"
                             ToolTip="More">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Canvas Width="16" Height="16">
+                                <Ellipse Canvas.Left="3.2"
+                                         Canvas.Top="7.2"
+                                         Width="2.4"
+                                         Height="2.4"
+                                         Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                <Ellipse Canvas.Left="6.9"
+                                         Canvas.Top="7.2"
+                                         Width="2.4"
+                                         Height="2.4"
+                                         Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                <Ellipse Canvas.Left="10.6"
+                                         Canvas.Top="7.2"
+                                         Width="2.4"
+                                         Height="2.4"
+                                         Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            </Canvas>
+                            <Path Margin="3,1,0,0"
+                                  Data="M0,0 L2.8,3.1 L5.6,0"
+                                  Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeThickness="1.5"
+                                  VerticalAlignment="Center" />
+                        </StackPanel>
                         <Button.ContextMenu>
                             <ContextMenu FontSize="12">
                                 <MenuItem x:Name="moreItemReload" Tag="PinMenu" InputGestureText="F5">
@@ -167,67 +261,143 @@
                             <controls:LeftContextMenuBehavior />
                         </i:Interaction.Behaviors>
                     </Button>
+                    <Button x:Name="buttonSettings"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource ViewerCaptionButtonStyle}"
+                            ToolTip="设置">
+                        <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                     FontSize="14"
+                                     Glyph="{x:Static ui:FontSymbols.Settings}" />
+                    </Button>
+                    <Button x:Name="buttonOpenWith"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource ViewerCaptionButtonStyle}"
+                            ToolTip="打开方式">
+                        <Viewbox Width="16" Height="16">
+                            <Grid>
+                                <Path Data="M13,4.5 H4.5 V20 H19.5 V11.5"
+                                      Fill="Transparent"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeLineJoin="Round"
+                                      StrokeThickness="1.7" />
+                                <Path Data="M11.5,12.5 L20,4 M20,4 H14.6 M20,4 V9.4"
+                                      Fill="Transparent"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      StrokeStartLineCap="Round"
+                                      StrokeThickness="1.7" />
+                            </Grid>
+                        </Viewbox>
+                    </Button>
+                    <Button x:Name="buttonShare"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource ViewerCaptionButtonStyle}"
+                            ToolTip="Share">
+                        <Viewbox Width="16" Height="16">
+                            <Path Data="M12,15.5 V4.2 M7.4,8.8 L12,4 L16.6,8.8 M5,14.5 V20 H19 V14.5"
+                                  Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeThickness="1.7" />
+                        </Viewbox>
+                    </Button>
+                    <Button x:Name="buttonReload"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource ViewerCaptionButtonStyle}"
+                            ToolTip="Reload">
+                        <Viewbox Width="16" Height="16">
+                            <Path Data="M19.6,12.4 A7.6,7.6 0 1 1 15.2,4.6 M15.8,1.2 L15,4.8 L18.6,5.6"
+                                  Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeThickness="1.7" />
+                        </Viewbox>
+                    </Button>
+                    <Button x:Name="buttonRotateLeft"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource ViewerCaptionButtonStyle}"
+                            ToolTip="向左旋转 (Shift+R)">
+                        <Viewbox Width="16" Height="16">
+                            <Path Data="M4.4,12.4 A7.6,7.6 0 1 0 8.8,4.6 M8.2,1.2 L9,4.8 L5.4,5.6"
+                                  Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeThickness="1.7" />
+                        </Viewbox>
+                    </Button>
+                    <Button x:Name="buttonRotateRight"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource ViewerCaptionButtonStyle}"
+                            ToolTip="向右旋转 (Shift+L)">
+                        <Viewbox Width="16" Height="16">
+                            <Path Data="M19.6,12.4 A7.6,7.6 0 1 1 15.2,4.6 M15.8,1.2 L15,4.8 L18.6,5.6"
+                                  Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeThickness="1.7" />
+                        </Viewbox>
+                    </Button>
+                    <Button x:Name="buttonFilmstrip"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource ViewerCaptionFilmstripButtonStyle}"
+                            ToolTip="缩略图列表 (T)">
+                        <Viewbox Width="16" Height="16">
+                            <Path Data="M3.5,5.5 H20.5 V18.5 H3.5 Z M9.2,5.5 V18.5 M14.6,5.5 V18.5"
+                                  Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeLineJoin="Round"
+                                  StrokeThickness="1.7" />
+                        </Viewbox>
+                    </Button>
+                    <Border Width="1"
+                            Height="16"
+                            Margin="7,0,7,0"
+                            VerticalAlignment="Center"
+                            Background="#26FFFFFF"
+                            DockPanel.Dock="Right"
+                            SnapsToDevicePixels="True" />
                     <Button x:Name="buttonTop"
                             DockPanel.Dock="Left"
+                            Style="{StaticResource ViewerCaptionToggleButtonStyle}"
                             Tag="Auto"
                             ToolTip="Stay on Top">
-                        <Button.Resources>
-                            <Grid x:Key="ContentTop" TextBlock.FontFamily="{StaticResource SegoeFluent}">
-                                <TextBlock>&#xE898;</TextBlock>
-                                <TextBlock HorizontalAlignment="Right"
-                                           VerticalAlignment="Bottom"
-                                           TextBlock.FontFamily="{StaticResource SegoeFluent}">
-                                    <TextBlock.RenderTransform>
-                                        <TransformGroup>
-                                            <ScaleTransform CenterX="13" CenterY="13" ScaleX="0.25" ScaleY="0.25" />
-                                            <TranslateTransform X="0" Y="1" />
-                                        </TransformGroup>
-                                    </TextBlock.RenderTransform>
-                                    &#xF83F;
-                                </TextBlock>
-                            </Grid>
-                        </Button.Resources>
-                        <Button.Style>
-                            <Style BasedOn="{StaticResource CaptionButtonStyle}" TargetType="Button">
-                                <Setter Property="Content" Value="&#xE898;" />
-                                <Style.Triggers>
-                                    <Trigger Property="Tag" Value="Auto">
-                                        <Setter Property="Content" Value="&#xE898;" />
-                                    </Trigger>
-                                    <Trigger Property="Tag" Value="Top">
-                                        <Setter Property="Content" Value="{StaticResource ContentTop}" />
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
+                        <Viewbox Width="16" Height="16">
+                            <Path Data="M12,20.5 V7.4 M6.8,12 L12,6.8 L17.2,12 M5.4,3.6 H18.6"
+                                  Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeThickness="1.7" />
+                        </Viewbox>
                     </Button>
                     <Button x:Name="buttonPin"
                             DockPanel.Dock="Left"
+                            Style="{StaticResource ViewerCaptionToggleButtonStyle}"
                             Tag="Auto"
                             ToolTip="Prevent Closing">
-                        <Button.Resources>
-                            <Grid x:Key="ContentPin" TextBlock.FontFamily="{StaticResource SegoeFluent}">
-                                <TextBlock>&#xE840;</TextBlock>
-                                <TextBlock>&#xE842;</TextBlock>
-                            </Grid>
-                        </Button.Resources>
-                        <Button.Style>
-                            <Style BasedOn="{StaticResource CaptionButtonStyle}" TargetType="Button">
-                                <Setter Property="Content" Value="&#xE840;" />
-                                <Style.Triggers>
-                                    <Trigger Property="Tag" Value="Auto">
-                                        <Setter Property="Content" Value="&#xE840;" />
-                                    </Trigger>
-                                    <Trigger Property="Tag" Value="Pin">
-                                        <Setter Property="Content" Value="{StaticResource ContentPin}" />
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
+                        <Viewbox Width="16" Height="16">
+                            <Path Data="M7,11 H17 V20 H7 Z M9.4,11 V7.6 A2.6,2.6 0 0 1 14.6,7.6 V11"
+                                  Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeThickness="1.7" />
+                        </Viewbox>
                     </Button>
                     <Grid x:Name="titleArea" Background="Transparent">
                         <TextBlock x:Name="titleAreaText"
-                                   Margin="5,0"
+                                   Margin="10,0,0,0"
                                    HorizontalAlignment="Left"
                                    VerticalAlignment="Center"
                                    FontSize="12"
@@ -237,7 +407,7 @@
                 </DockPanel>
             </Grid>
             <DockPanel x:Name="containerPanel" ZIndex="80">
-                <Grid Height="{StaticResource MainWindowCaptionHeight}"
+                <Grid x:Name="captionSpacer" Height="{StaticResource MainWindowCaptionHeight}"
                       DockPanel.Dock="Top"
                       Visibility="{Binding ContextObject.TitlebarOverlap, ElementName=mainWindow, Converter={StaticResource BooleanToVisibilityCollapsedConverter}}" />
                 <ContentControl x:Name="container"

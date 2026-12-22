@@ -25,6 +25,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -57,6 +58,7 @@ public partial class ViewerWindow : Window
 
         InitializeComponent();
 
+
         _autoReload = SettingHelper.Get("AutoReload", false);
 
         Icon = (App.IsWin10 ? Properties.Resources.app_white_png : Properties.Resources.app_png).ToBitmapSource();
@@ -69,6 +71,19 @@ public partial class ViewerWindow : Window
 
         windowFrameContainer.PreviewMouseMove += ShowWindowCaptionContainer;
 
+        // Middle click inside the preview toggles fullscreen (ACDSee style)
+        ContextObject.ToggleFullscreenRequested += (_, _) => ToggleFullscreen();
+
+        // Filmstrip toggle in the caption bar, same command as the T shortcut
+        buttonFilmstrip.Click += (_, _) => ContextObject.RequestCommand("thumbnails");
+
+        // Rotate buttons in the caption bar. Images are saved straight back to disk, videos
+        // are only turned for display.
+        buttonRotateLeft.Click += (_, _) => ContextObject.RequestCommand("rotateleft");
+        buttonRotateRight.Click += (_, _) => ContextObject.RequestCommand("rotateright");
+
+        buttonSettings.Click += (_, _) => OpenSettings();
+
         Topmost = SettingHelper.Get("Topmost", false);
         buttonTop.Tag = Topmost ? "Top" : "Auto";
 
@@ -76,6 +91,10 @@ public partial class ViewerWindow : Window
 
         Deactivated += (_, _) =>
         {
+            // While our own settings panel is open the preview is supposed to lose focus
+            if (_suppressCloseOnLostFocus)
+                return;
+
             if (!SettingHelper.Get("CloseOnLostFocus", false))
                 return;
             if (Pinned)
@@ -119,14 +138,6 @@ public partial class ViewerWindow : Window
             Close();
         };
 
-        buttonOpen.Click += (_, _) =>
-        {
-            if (Pinned)
-                RunAndClose();
-            else
-                ViewWindowManager.GetInstance().RunAndClosePreview();
-        };
-
         buttonReload.Click += (_, _) =>
         {
             ViewWindowManager.GetInstance().ReloadPreview();
@@ -135,16 +146,21 @@ public partial class ViewerWindow : Window
         buttonWindowStatus.Click += (_, _) =>
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
-        buttonMinimizeWindow.Click += (_, _) => WindowState = WindowState.Minimized;
+        buttonMinimizeWindow.Click += (_, _) =>
+        {
+            // Without a taskbar button a minimized preview is a dead end, so it parks in the tray
+            if (ShowInTaskbar)
+                WindowState = WindowState.Minimized;
+            else
+                MinimizeToTray();
+        };
 
         buttonShare.Click += (_, _) => ShareHelper.Share(_path, this);
         buttonOpenWith.Click += (_, _) => ShareHelper.Share(_path, this, true);
 
         buttonReload.Visibility = SettingHelper.Get("ShowReload", false) ? Visibility.Visible : Visibility.Collapsed;
-        buttonMinimizeWindow.Visibility =
-            ShowInTaskbar && !SettingHelper.Get("CloseOnLostFocus", false)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+        // The minimize button is always offered in the preview window caption.
+        buttonMinimizeWindow.Visibility = Visibility.Visible;
 
         moreItemReload.Click += (_, _) =>
         {
@@ -164,10 +180,9 @@ public partial class ViewerWindow : Window
             }
         };
 
-        moreItemOpenSettings.Click += (_, _) =>
-        {
-            Toast.Warning("Coming soon...");
-        };
+        moreItemOpenSettings.Header = "设置";
+        moreItemOpenSettings.Visibility = Visibility.Visible;
+        moreItemOpenSettings.Click += (_, _) => OpenSettings();
 
         // Set UI translations
         buttonMinimizeWindow.ToolTip = TranslationHelper.Get("MW_Minimize");
@@ -183,6 +198,89 @@ public partial class ViewerWindow : Window
         moreItemCopyAsPath.Header = TranslationHelper.Get("InfoPanelMoreItem_CopyAsPath");
     }
 
+    private bool _suppressCloseOnLostFocus;
+
+    /// <summary>
+    /// Falls back to the tray when the window has no taskbar button: hides itself and points the
+    /// user at the tray icon, where the window can be brought back.
+    /// </summary>
+    private void MinimizeToTray()
+    {
+        _suppressCloseOnLostFocus = true;
+        try
+        {
+            Hide();
+        }
+        finally
+        {
+            _suppressCloseOnLostFocus = false;
+        }
+
+        TrayIconManager.ShowNotification("预览窗口已最小化到托盘",
+            "左键单击托盘图标，或用托盘菜单里的「显示预览窗口」把它找回来。",
+            clickEvent: RestoreFromTray);
+    }
+
+    internal bool IsParkedInTray => IsLoaded && !IsVisible;
+
+    internal void RestoreFromTray()
+    {
+        if (!IsLoaded)
+            return;
+
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+
+        Show();
+        this.BringToFront(Topmost);
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            Activate();
+            Focus();
+        }), DispatcherPriority.Background);
+    }
+
+    internal void OpenSettings()
+    {
+        var window = new SettingsWindow
+        {
+            Owner = this,
+        };
+
+        _suppressCloseOnLostFocus = true;
+
+        try
+        {
+            window.ShowDialog();
+        }
+        finally
+        {
+            _suppressCloseOnLostFocus = false;
+        }
+
+        // The panel may have changed things that only matter on the next preview
+        ApplySettings();
+    }
+
+    /// <summary>
+    /// Re-reads the switches the caption bar itself reflects, so the settings panel can change
+    /// them on a window that is already open.
+    /// </summary>
+    internal void ApplySettings()
+    {
+        var topmost = SettingHelper.Get("Topmost", false);
+
+        Topmost = topmost;
+        buttonTop.Tag = topmost ? "Top" : "Auto";
+
+        ShowInTaskbar = SettingHelper.Get("ShowInTaskbar", false);
+
+        buttonReload.Visibility = SettingHelper.Get("ShowReload", false)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
     public new void Close()
     {
         // Workaround to prevent DPI jump animation when closing window in .NET Framework 4.6.2
@@ -195,6 +293,11 @@ public partial class ViewerWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+
+        // The preview window never accepts text. Detaching the IME keeps the navigation and
+        // single-key shortcuts (F, T, H, arrows, +/-, wheel) working even when a Chinese
+        // input method is the active keyboard layout of the desktop.
+        InputMethodGuard.DisableForWindow(this);
 
         WindowHelper.RemoveWindowControls(this);
 

@@ -1,4 +1,4 @@
-﻿// Copyright © 2017-2026 QL-Win Contributors
+// Copyright © 2017-2026 QL-Win Contributors
 //
 // This file is part of QuickLook program.
 //
@@ -32,8 +32,10 @@ public class ContextObject : INotifyPropertyChanged
     private bool _canResize = true;
     private bool _fullWindowDragging;
     private bool _isBusy;
+    private bool _isFullscreen;
     private string _title = string.Empty;
     private bool _titlebarAutoHide;
+    private bool _filmstripVisible;
     private bool _titlebarBlurVisibility;
     private bool _titlebarColourVisibility = true;
     private bool _titlebarOverlap;
@@ -120,6 +122,20 @@ public class ContextObject : INotifyPropertyChanged
     /// <summary>
     /// Set whether the viewer content is overlapped by the title bar
     /// </summary>
+    /// <summary>
+    /// Whether the viewer window is currently in fullscreen mode.
+    /// </summary>
+    public bool IsFullscreen
+    {
+        get => _isFullscreen;
+        set
+        {
+            if (value == _isFullscreen) return;
+            _isFullscreen = value;
+            OnPropertyChanged();
+        }
+    }
+
     public bool TitlebarOverlap
     {
         get => _titlebarOverlap;
@@ -154,6 +170,21 @@ public class ContextObject : INotifyPropertyChanged
         {
             if (value == _titlebarColourVisibility) return;
             _titlebarColourVisibility = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// Whether the image viewer is currently showing its thumbnail strip; the host
+    /// uses it to light up the caption toggle.
+    /// </summary>
+    public bool FilmstripVisible
+    {
+        get => _filmstripVisible;
+        set
+        {
+            if (value == _filmstripVisible) return;
+            _filmstripVisible = value;
             OnPropertyChanged();
         }
     }
@@ -238,6 +269,47 @@ public class ContextObject : INotifyPropertyChanged
         return ratio;
     }
 
+    /// <summary>
+    /// Raised when the host asks the viewer to run a command: "prev", "next",
+    /// "hand", "thumbnails" or "open:<path>".
+    /// </summary>
+    public event EventHandler<string> CommandRequested;
+
+    public void RequestCommand(string command)
+    {
+        if (string.IsNullOrEmpty(command))
+            return;
+
+        CommandRequested?.Invoke(this, command);
+    }
+
+    /// <summary>
+    /// Raised when the viewer asks the host window to switch between fullscreen and
+    /// the normal window, e.g. on a middle button click inside the preview.
+    /// </summary>
+    public event EventHandler ToggleFullscreenRequested;
+
+    public void RequestToggleFullscreen()
+    {
+        ToggleFullscreenRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Asks the current viewer to switch to another file inside the same preview window,
+    /// without tearing the plugin (and therefore the window content) down. Returns false
+    /// when the plugin cannot do that and the host has to reload the preview instead.
+    /// </summary>
+    public Func<string, bool> NavigationHandler { get; set; }
+
+    public bool RequestNavigation(string path)
+    {
+        if (string.IsNullOrEmpty(path) || NavigationHandler == null)
+            return false;
+
+        return NavigationHandler(path);
+    }
+
+
     public void Reset()
     {
         Title = string.Empty;
@@ -246,10 +318,12 @@ public class ContextObject : INotifyPropertyChanged
         PreferredSize = new Size();
         CanResize = true;
         FullWindowDragging = false;
+        IsFullscreen = false;
 
         Theme = Themes.None;
         TitlebarOverlap = false;
         TitlebarAutoHide = false;
+        FilmstripVisible = false;
         TitlebarBlurVisibility = false;
         TitlebarColourVisibility = true;
 
@@ -265,3 +339,4 @@ public class ContextObject : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }
+

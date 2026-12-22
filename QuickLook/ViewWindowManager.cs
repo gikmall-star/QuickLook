@@ -63,6 +63,27 @@ public class ViewWindowManager : IDisposable
 
     internal bool IsPreviewVisible => _viewerWindow.IsVisible;
 
+    /// <summary>
+    /// True while the preview is parked in the tray (hidden) instead of on screen.
+    /// </summary>
+    internal bool IsPreviewParked => _viewerWindow.IsParkedInTray;
+
+    internal bool HasMinimizedPreview =>
+        _viewerWindow.IsParkedInTray ||
+        (_viewerWindow.IsVisible && _viewerWindow.WindowState == System.Windows.WindowState.Minimized);
+
+    /// <summary>
+    /// Brings a minimized or parked preview back. Returns false when there is nothing to restore.
+    /// </summary>
+    internal bool RestoreMinimizedPreview()
+    {
+        if (!HasMinimizedPreview)
+            return false;
+
+        _viewerWindow.RestoreFromTray();
+        return true;
+    }
+
     internal string InvokedPath => _invokedPath;
 
     public void Dispose()
@@ -250,6 +271,73 @@ public class ViewWindowManager : IDisposable
         BeginShowNewWindow(_invokedPath, matchedPlugin);
     }
 
+    /// <summary>
+    /// Whether the managed viewer window is currently fullscreen.
+    /// </summary>
+    public bool IsFullscreen => _viewerWindow != null && _viewerWindow.IsFullscreen;
+
+    /// <summary>
+    /// <summary>
+    /// ACDSee style paging: keep the current window and swap the image in place when the
+    /// plugin supports it, so neither the preview nor the thumbnail strip flashes.
+    /// Falls back to a full plugin reload for viewers that cannot swap in place.
+    /// </summary>
+    private void NavigateOrReload(string path)
+    {
+        if (string.IsNullOrEmpty(path))
+            return;
+
+        var context = _viewerWindow.ContextObject;
+
+        if (context != null && context.RequestNavigation(path))
+        {
+            _invokedPath = path;
+            _viewerWindow.SetNavigationPath(path);
+            return;
+        }
+
+        InvokePreview(path);
+    }
+
+    /// Preview the previous/next file of the same folder while in fullscreen mode.
+    /// <paramref name="direction"/> is either "prev" or "next".
+    /// </summary>
+    public void NavigatePreview(string direction)
+    {
+        if (!_viewerWindow.IsVisible || string.IsNullOrEmpty(_invokedPath))
+            return;
+
+        var delta = string.Equals(direction, "prev", StringComparison.OrdinalIgnoreCase) ? -1 : 1;
+
+        var next = FileNavigationHelper.GetSiblingPath(_invokedPath, delta);
+        if (string.IsNullOrEmpty(next))
+            return;
+
+        NavigateOrReload(next);
+    }
+
+    /// <summary>
+    /// Forward a command coming from the host (F/H/T keys) to the current plugin.
+    /// </summary>
+    public void RaiseCommand(string command)
+    {
+        if (string.IsNullOrEmpty(command) || !_viewerWindow.IsVisible)
+            return;
+
+        _viewerWindow.ContextObject?.RequestCommand(command);
+    }
+
+    /// <summary>
+    /// Preview a specific sibling file, e.g. the one picked in the thumbnail strip.
+    /// </summary>
+    public void NavigatePreviewTo(string path)
+    {
+        if (!_viewerWindow.IsVisible || string.IsNullOrEmpty(path) || !File.Exists(path))
+            return;
+
+        NavigateOrReload(path);
+    }
+
     public void ToggleFullscreen()
     {
         if (!_viewerWindow.IsVisible)
@@ -300,6 +388,16 @@ public class ViewWindowManager : IDisposable
     private void InitNewViewerWindow()
     {
         _viewerWindow = new ViewerWindow();
+
+        // The viewer (e.g. the image plugin) can ask for folder navigation; the same
+        // channel carries plugin specific commands such as "hand" or "thumbnails".
+        _viewerWindow.ContextObject.CommandRequested += (sender, command) =>
+        {
+            if (command == "prev" || command == "next")
+                NavigatePreview(command);
+            else if (command != null && command.StartsWith("open:", StringComparison.Ordinal))
+                NavigatePreviewTo(command.Substring(5));
+        };
         _viewerWindow.Closed += (sender, e) =>
         {
             if (ProcessHelper.IsShuttingDown())
