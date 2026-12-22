@@ -12,7 +12,7 @@
 
 <img src="docs/assets/demo.gif" alt="QuickLook 实际运行录屏演示" width="100%">
 
-<sub>🎬 实际运行录屏（26 秒）：胶片条翻页 → <code>Z</code> 放大镜 → 抓手拖动 → 双击回适配 · Actual screen recording — filmstrip paging, magnifier, hand pan, double-click to refit. <a href="../../releases/download/4.6.0-acdsee.1/QuickLook-demo-2560x1440.mp4">观看 1440p 原片 / watch in 1440p</a></sub>
+<sub>🎬 实际运行录屏（13 秒，原始 2560×1440）：胶片条翻页 → <code>Z</code> 放大镜 → 抓手拖动 → 双击回适配 · Actual screen recording (13s, native 2560×1440) — filmstrip paging, magnifier, hand pan, double-click to refit. <a href="../../releases/download/4.6.0-acdsee.1/QuickLook-demo-2560x1440.mp4">完整 26 秒原片 / full 26s clip</a></sub>
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE-GPL.txt)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6.svg)](#安装--install)
