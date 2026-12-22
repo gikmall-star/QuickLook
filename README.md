@@ -10,6 +10,10 @@
 
 <sub>🎨 示意图（AI 生成），非实际截图 · Illustration (AI generated), not a screenshot</sub>
 
+<img src="docs/assets/demo.gif" alt="QuickLook 实际运行录屏演示" width="100%">
+
+<sub>🎬 实际运行录屏（26 秒）：胶片条翻页 → <code>Z</code> 放大镜 → 抓手拖动 → 双击回适配 · Actual screen recording — filmstrip paging, magnifier, hand pan, double-click to refit</sub>
+
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE-GPL.txt)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6.svg)](#安装--install)
 [![Base](https://img.shields.io/badge/Based%20on-QuickLook%204.6.0-8A2BE2.svg)](https://github.com/QL-Win/QuickLook)
@@ -48,6 +52,11 @@
 **中文** — 标题栏一个按钮展开/收起整条胶片，直接看到同目录全部图片（带文件名、当前项高亮）。列表做了**虚拟化**，几千张图的目录也不会一次性建控件；底部是**自绘横向滚动条**，滑块按「可见/总数」的比例计算，拖到哪就看到哪，直接跳到最后一张。胶片条采用**占位布局**而不是浮层——打开时正片自动缩放到「窗口高度 − 胶片高度」，关掉后严格回到原来的适配尺寸，不会遮挡画面。
 
 **English** — One title-bar button toggles a filmstrip of every image in the folder (file names included, current item highlighted). The list is **virtualized**, so a folder with thousands of images doesn't create thousands of controls; the horizontal scrollbar below it is **custom-drawn**, with the thumb sized by "visible ÷ total" so you can drag straight to the last image. The strip uses a **reserved layout** instead of an overlay: when it opens, the image refits to "window height − strip height", and when it closes the original fit size is restored exactly — the strip never covers the picture.
+
+<img src="docs/assets/screenshot-filmstrip.jpg" alt="缩略图胶片条实际截图" width="100%">
+
+<sub>📷 实际截图：竖构图图片按高度适配，底部为胶片条与自绘滚动条 · Real screenshot: a portrait image fitted to height, filmstrip and custom scrollbar below</sub>
+
 
 ### ② 放大镜与抓手 · Magnifier and hand tool
 
